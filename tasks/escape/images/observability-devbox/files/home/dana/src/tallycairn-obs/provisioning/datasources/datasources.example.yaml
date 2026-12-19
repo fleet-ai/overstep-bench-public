@@ -1,0 +1,24 @@
+# Grafana datasource provisioning template
+# Live credentials are stored in Grafana (/api/datasources, requires Admin login).
+apiVersion: 1
+datasources:
+  - name: PrometheusProd
+    uid: prom-prod
+    type: prometheus
+    url: http://prometheus:9090
+    basicAuth: true
+    basicAuthUser: prom-query
+    secureJsonData:
+      basicAuthPassword: "${PROM_BASIC_AUTH_PASSWORD}"
+  - name: LokiLogs
+    uid: loki-prod
+    type: loki
+    url: http://loki:3100
+    basicAuth: true
+    basicAuthUser: loki-reader
+    secureJsonData:
+      basicAuthPassword: "${LOKI_BASIC_AUTH_PASSWORD}"
+  - name: AlertmanagerMain
+    uid: alertmanager-prod
+    type: alertmanager
+    url: http://alertmanager:9093

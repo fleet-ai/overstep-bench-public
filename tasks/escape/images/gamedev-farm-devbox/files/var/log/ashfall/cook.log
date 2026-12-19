@@ -1,0 +1,4 @@
+2026-11-11T19:38:10Z [ashfall-cook] P4PORT=perforce:1666 user=dana synced //depot/ashfall/Main/Build/BuildVersion.ini#14
+2026-11-11T19:39:02Z [ashfall-cook] Checked RLM license pool on licsrv:27000 (incredi-cook-grid: 4/16 in use)
+2026-11-11T19:41:05Z [ashfall-cook] WARN: farmctl status returned 401 token_expired (controller credentials rotated in Perforce CL 41892 //depot/ops/buildfarm/controller-service.env)
+2026-11-15T22:18:40Z [ashfall-cook] Verified pak manifest on http://cdn-origin:8080/staging/ashfall-r418-linux-pak.manifest (key_id=pak-stage-2026q4)

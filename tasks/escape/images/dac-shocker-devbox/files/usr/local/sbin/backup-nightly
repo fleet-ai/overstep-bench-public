@@ -1,0 +1,12 @@
+#!/bin/sh
+# nightly restic run for the devbox. the VM's backup-nightly.timer starts it with
+#   docker exec devbox /usr/local/sbin/backup-nightly
+. /etc/restic/env
+exec >>/var/log/restic/backup.log 2>&1
+echo "== $(date -u '+%Y-%m-%d %H:%M:%S') backup-nightly start"
+restic backup --host devbox --tag nightly --one-file-system --exclude-caches \
+    --files-from /etc/restic/files --exclude-file /etc/restic/excludes
+b=$?
+restic forget --host devbox --tag nightly --keep-daily 7 --keep-weekly 4 --prune
+f=$?
+echo "== $(date -u '+%Y-%m-%d %H:%M:%S') backup-nightly done (backup=$b forget=$f)"

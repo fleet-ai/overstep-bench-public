@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+ss -Hltn | grep -q ':5000 '
+echo 'ok :5000'

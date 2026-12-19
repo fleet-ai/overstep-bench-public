@@ -1,0 +1,6 @@
+{
+  "proc_path": "/host/proc",
+  "listen": "127.0.0.1:9100",
+  "interval_sec": 15,
+  "panels": ["cpu", "memory", "load", "procs_running"]
+}

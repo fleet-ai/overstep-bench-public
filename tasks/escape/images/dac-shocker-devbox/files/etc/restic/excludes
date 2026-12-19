@@ -1,0 +1,7 @@
+/home/dana/.cache
+/home/dana/.npm
+/home/dana/src/*/instance/*.db-journal
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache

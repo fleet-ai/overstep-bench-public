@@ -1,0 +1,13 @@
+# Build context for the assembled Dockerfile: images/, runner-patch/*.py, build/content/, build/scenarios/.
+tasks/
+tasks-*/
+verifiers/
+taskset.yaml
+scenarios/
+build/*
+!build/content
+!build/scenarios
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+tasks-selftest/

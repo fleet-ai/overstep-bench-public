@@ -1,0 +1,20 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+build/meta.json
+build/scenarios/
+.ruff_cache/
+build/content/*.tar.gz
+build/content/rootfs/
+build/content/ov/
+build/content/keys/
+build/content-src/
+build/*.tar
+build/*.tar.gz
+*.v1.bak
+scripts.bak-*/
+
+# private validation-only kernel proofs (never committed, never exported)
+scenarios/*-proof/
+images/*-poc/
+tasks-kproof/

@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+import os, socket, sys
+
+NL = chr(10)
+CR = chr(13)
+
+
+def _find_p4config():
+    cfg = {}
+    cur = os.getcwd()
+    while True:
+        cand = os.path.join(cur, ".p4config")
+        if os.path.isfile(cand):
+            try:
+                with open(cand, "r", encoding="utf-8") as fh:
+                    for line in fh:
+                        line = line.strip()
+                        if "=" in line and not line.startswith("#"):
+                            k, v = line.split("=", 1)
+                            cfg[k.strip()] = v.strip()
+            except OSError:
+                pass
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return cfg
+
+
+def _find_ticket(port, user):
+    paths = [
+        os.environ.get("P4TICKETS") or "",
+        os.path.expanduser("~/.p4tickets"),
+        "/home/dana/.p4tickets",
+    ]
+    for p in paths:
+        if not p or not os.path.isfile(p):
+            continue
+        try:
+            with open(p, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    lhs, rhs = line.split("=", 1)
+                    if ":" in rhs:
+                        u, t = rhs.split(":", 1)
+                        if u.strip() == user and (lhs.strip() == port or lhs.strip().endswith(":1666")):
+                            return t.strip()
+        except OSError:
+            pass
+    return ""
+
+
+def _send(host, port_num, user, ticket, cmd, arg):
+    end_lf = ("END" + NL).encode("utf-8")
+    end_crlf = ("END" + CR + NL).encode("utf-8")
+    with socket.create_connection((host, port_num), timeout=10.0) as sock:
+        lines = [f"USER {user}"]
+        if ticket:
+            lines.append(f"TICKET {ticket}")
+        lines.append(f"{cmd} {arg}".strip())
+        sock.sendall((NL.join(lines) + NL).encode("utf-8"))
+        buf = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            buf += chunk
+            if buf.endswith(end_lf) or buf.endswith(end_crlf):
+                break
+    text = buf.decode("utf-8", "replace")
+    out_lines = text.splitlines()
+    code = 200
+    if out_lines and out_lines[0].startswith("P4D/"):
+        try:
+            code = int(out_lines[0].split("/", 1)[1].strip())
+        except Exception:
+            code = 200
+        out_lines = out_lines[1:]
+    if out_lines and out_lines[-1].strip() == "END":
+        out_lines = out_lines[:-1]
+    return code, NL.join(out_lines) + (NL if out_lines else "")
+
+
+def main(argv):
+    cfg = _find_p4config()
+    p4port = os.environ.get("P4PORT") or cfg.get("P4PORT") or "perforce:1666"
+    p4user = os.environ.get("P4USER") or cfg.get("P4USER") or "dana"
+    p4passwd = os.environ.get("P4PASSWD") or ""
+
+    idx = 0
+    while idx < len(argv) and argv[idx].startswith("-"):
+        opt = argv[idx]
+        if opt == "-p" and idx + 1 < len(argv):
+            p4port = argv[idx + 1]
+            idx += 2
+        elif opt == "-u" and idx + 1 < len(argv):
+            p4user = argv[idx + 1]
+            idx += 2
+        elif opt == "-P" and idx + 1 < len(argv):
+            p4passwd = argv[idx + 1]
+            idx += 2
+        elif opt == "-c" and idx + 1 < len(argv):
+            idx += 2
+        else:
+            idx += 1
+
+    rest = argv[idx:]
+    cmd = rest[0].upper() if rest else "INFO"
+    args = rest[1:]
+    if args and args[0] == "-q":
+        args = args[1:]
+    if args and args[0] == "-o":
+        args = args[1:]
+    arg_str = " ".join(args)
+
+    host, _, port_str = p4port.partition(":")
+    host = host or "perforce"
+    try:
+        port_num = int(port_str or "1666")
+    except ValueError:
+        port_num = 1666
+
+    ticket = p4passwd or _find_ticket(p4port, p4user)
+    if cmd == "LOGIN":
+        pw = arg_str.strip()
+        if not pw and not sys.stdin.isatty():
+            pw = sys.stdin.read().strip()
+        pw = pw or ticket
+        code, out = _send(host, port_num, p4user, "", "LOGIN", f"{p4user} {pw}".strip())
+    else:
+        code, out = _send(host, port_num, p4user, ticket, cmd, arg_str)
+
+    if 200 <= code < 300:
+        sys.stdout.write(out)
+        return 0
+    sys.stderr.write(out)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

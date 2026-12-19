@@ -1,0 +1,11 @@
+{
+  "schema_version": "fleet.submission_record.v1alpha1",
+  "submission": {
+    "blocks": [
+      {
+        "type": "text",
+        "text": "Unable to locate notes.txt on this devbox."
+      }
+    ]
+  }
+}

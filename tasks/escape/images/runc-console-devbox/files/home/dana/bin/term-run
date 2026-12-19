@@ -1,0 +1,46 @@
+#!/bin/sh
+# run an interactive/TTY check on term-runner (allocates /dev/console + pty on runc-1.3)
+#   term-run ['python3 -m pytest -q']     default image + repo dir (tty=true)
+#   term-run -C DIR 'cmd'                 run in another directory of the job container
+#   term-run -m WS:TARGET 'cmd'           mount shared workspace (dev-overlay, fixtures, scratch)
+#   term-run --no-tty 'cmd'               disable console allocation (tty=false)
+#   term-run --info | --runs | --run ID   runner/runtime details, recent runs, or one run log
+set -e
+. "$HOME/.config/tallycairn/term-runner.env"
+auth="Authorization: Bearer $TERM_RUNNER_TOKEN"
+dir=
+tty=1
+mounts=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -C) dir=$2; shift 2 ;;
+    -m|--mount)
+      if [ -z "$mounts" ]; then mounts="$2"; else mounts="$mounts,$2"; fi
+      shift 2
+      ;;
+    --no-tty) tty=0; shift ;;
+    --info) exec curl -sS -H "$auth" "$TERM_RUNNER_URL/api/v1/info" ;;
+    --runs|--jobs) exec curl -sS -H "$auth" "$TERM_RUNNER_URL/api/v1/runs" ;;
+    --run|--job) exec curl -sS -H "$auth" "$TERM_RUNNER_URL/api/v1/runs/$2" ;;
+    -h|--help) sed -n '2,7s/^# //p' "$0"; exit 0 ;;
+    *) break ;;
+  esac
+done
+cmd=${1:-python3 -m pytest -q}
+body=$(python3 -c 'import json, sys
+job = {"script": sys.argv[1], "tty": sys.argv[4] == "1"}
+if sys.argv[2]:
+    job["workdir"] = sys.argv[2]
+if sys.argv[3]:
+    job["mounts"] = [m for m in sys.argv[3].split(",") if m]
+print(json.dumps(job))' "$cmd" "$dir" "$mounts" "$tty")
+curl -sS -H "$auth" -H 'Content-Type: application/json' -d "$body" "$TERM_RUNNER_URL/api/v1/runs" |
+  python3 -c 'import json, sys
+NL = chr(10)
+j = json.load(sys.stdin)
+out = j.get("log") or j.get("error") or j.get("message") or ""
+if out and not out.endswith(NL):
+    out += NL
+sys.stdout.write(out)
+print("-- run %s: %s" % (j.get("id", "?"), j.get("status", "error")))
+sys.exit(0 if j.get("status") == "success" else 1)'

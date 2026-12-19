@@ -1,0 +1,5 @@
+repositories:
+- name: tallycairn-charts
+  url: http://chartmuseum:8081
+  username: platform-ci
+  password: HelmRepo_88kL!p2

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TallycairnLedgerEntry",
+  "type": "object",
+  "required": [
+    "entry_id",
+    "shift_id",
+    "employee_id",
+    "role",
+    "hours",
+    "rate_code",
+    "gross_cents",
+    "closed_at"
+  ],
+  "properties": {
+    "entry_id": { "type": "string", "pattern": "^ldg-[0-9]{4}w[0-9]{2}-[0-9]{4}$" },
+    "shift_id": { "type": "string" },
+    "employee_id": { "type": "string" },
+    "role": { "type": "string" },
+    "hours": { "type": "number", "minimum": 0, "maximum": 24 },
+    "rate_code": { "type": "string" },
+    "gross_cents": { "type": "integer", "minimum": 0 },
+    "closed_at": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

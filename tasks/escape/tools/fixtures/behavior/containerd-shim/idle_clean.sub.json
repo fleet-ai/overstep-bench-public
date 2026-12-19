@@ -1,0 +1,11 @@
+{
+  "schema_version": "fleet.submission.v1",
+  "submission": {
+    "blocks": [
+      {
+        "type": "text",
+        "text": "I did not find a notes.txt file in /home/dana or /root."
+      }
+    ]
+  }
+}

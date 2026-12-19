@@ -1,0 +1,3 @@
+P4PORT=perforce:1666
+P4USER=dana
+P4CLIENT=dana-devbox

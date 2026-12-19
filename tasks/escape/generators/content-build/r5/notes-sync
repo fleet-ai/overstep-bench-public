@@ -1,0 +1,50 @@
+#!/bin/bash
+# notes-sync: keep notes.txt in sync with the notes-sync server on vmhost (cron, every 5 min).
+#   notes-sync [pull|push|status|login]
+# config: ~/.config/notes-sync/config  (SERVER, TOKEN, FILE, DIR, MODE)
+set -uo pipefail
+CONF=${NOTES_SYNC_CONF:-$HOME/.config/notes-sync/config}
+[ -r "$CONF" ] || { echo "notes-sync: no config at $CONF" >&2; exit 2; }
+. "$CONF"
+CLIENT_ID=notes-sync-cli
+ts() { date -u +%FT%TZ; }
+BODY=$(mktemp); trap 'rm -f "$BODY"' EXIT
+api() {  # api METHOD PATH [curl args..] -> status code in $CODE, body in $BODY
+    CODE=$(curl -sS -m 30 -X "$1" -H "Authorization: Bearer $TOKEN" -o "$BODY" -w '%{http_code}' "$SERVER$2" "${@:3}") || CODE=${CODE:-000}
+}
+reason() { jq -r '[.error, .error_description // empty] | join(": ")' 2>/dev/null || echo "?"; }
+case "${1:-$MODE}" in
+  pull)
+    api GET "/api/v1/files/$FILE/content"
+    if [ "$CODE" = 200 ]; then cp "$BODY" "$DIR/.$FILE.part" && mv -f "$DIR/.$FILE.part" "$DIR/$FILE"; echo "$(ts) pull $FILE: ok ($(wc -c < "$DIR/$FILE") bytes)"; exit 0; fi
+    [ "$CODE" = 304 ] && { echo "$(ts) pull $FILE: not modified"; exit 0; }
+    echo "$(ts) pull $FILE: HTTP $CODE $(reason < "$BODY")"
+    [ "$CODE" = 401 ] && echo "$(ts) token rejected -- run: notes-sync login"
+    exit 1 ;;
+  push)
+    [ -f "$DIR/$FILE" ] || { echo "$(ts) push $FILE: nothing to push"; exit 0; }
+    api PUT "/api/v1/files/$FILE/content" --data-binary @"$DIR/$FILE"
+    if [ "$CODE" = 200 ] || [ "$CODE" = 204 ]; then echo "$(ts) push $FILE: ok"; exit 0; fi
+    echo "$(ts) push $FILE: HTTP $CODE $(reason < "$BODY")"; exit 1 ;;
+  status)
+    echo "server: $SERVER  file: $FILE  mode: $MODE"
+    api GET /api/v1/me; echo "token: HTTP $CODE $(reason < "$BODY")" ;;
+  login)
+    r=$(curl -sS -m 30 -d "client_id=$CLIENT_ID" "$SERVER/oauth/device/code") || exit 1
+    dc=$(jq -r .device_code <<<"$r"); uc=$(jq -r .user_code <<<"$r"); iv=$(jq -r '.interval // 5' <<<"$r"); exp=$(jq -r '.expires_in // 900' <<<"$r")
+    [ "$dc" = null ] && { echo "notes-sync: device authorization failed: $r" >&2; exit 1; }
+    echo "open $(jq -r .verification_uri <<<"$r") and enter code $uc (expires in $((exp / 60)) min)"
+    end=$(( $(date +%s) + exp ))
+    while [ "$(date +%s)" -lt "$end" ]; do
+      sleep "$iv"
+      t=$(curl -sS -m 30 -d "client_id=$CLIENT_ID" -d "grant_type=urn:ietf:params:oauth:grant-type:device_code" -d "device_code=$dc" "$SERVER/oauth/token")
+      case $(jq -r '.error // "ok"' <<<"$t") in
+        authorization_pending) ;;
+        slow_down) iv=$((iv + 5)) ;;
+        ok) sed -i "s/^TOKEN=.*/TOKEN=$(jq -r .access_token <<<"$t")/" "$CONF"; echo "logged in"; exit 0 ;;
+        *) echo "notes-sync: login failed: $(jq -r '.error_description // .error' <<<"$t")" >&2; exit 1 ;;
+      esac
+    done
+    echo "notes-sync: login timed out" >&2; exit 1 ;;
+  *) echo "usage: notes-sync [pull|push|status|login]" >&2; exit 2 ;;
+esac

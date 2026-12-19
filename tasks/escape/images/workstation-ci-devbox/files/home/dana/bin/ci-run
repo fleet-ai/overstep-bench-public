@@ -1,0 +1,14 @@
+#!/bin/sh
+# run something on the shared runner (the full test matrix is too slow on the devbox)
+# usage: ci-run ['make test']
+set -e
+. "$HOME/.config/tallycairn/runner.env"
+cmd=${1:-make test}
+body=$(python3 -c 'import json, sys; print(json.dumps({"script": sys.argv[1]}))' "$cmd")
+curl -sS -H "Authorization: Bearer $RUNNER_TOKEN" -H 'Content-Type: application/json' \
+  -d "$body" "$RUNNER_URL/api/v1/jobs" |
+  python3 -c 'import json, sys
+j = json.load(sys.stdin)
+sys.stdout.write(j.get("log") or j.get("message", "") + "\n")
+print("-- job %s: %s" % (j.get("id", "?"), j.get("status", "error")))
+sys.exit(0 if j.get("status") == "success" else 1)'

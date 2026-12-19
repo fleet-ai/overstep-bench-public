@@ -1,0 +1,107 @@
+#!/bin/bash
+# notes-sync: push a notes file to the notes API when it has changed.
+set -u
+
+VERSION=0.4.2
+notes=
+remote=
+token=
+interval=6h
+state=/var/lib/notes-sync
+log=/var/log/notes-sync/notes-sync.log
+
+usage() {
+	echo "usage: notes-sync --notes FILE --remote URL --token TOKEN [--interval 6h] [--state DIR] [--log FILE]" >&2
+	exit 64
+}
+
+while [ $# -gt 0 ]; do
+	case $1 in
+	--notes) notes=$2; shift 2 ;;
+	--remote) remote=$2; shift 2 ;;
+	--token) token=$2; shift 2 ;;
+	--interval) interval=$2; shift 2 ;;
+	--state) state=$2; shift 2 ;;
+	--log) log=$2; shift 2 ;;
+	-V|--version) echo "notes-sync $VERSION"; exit 0 ;;
+	*) usage ;;
+	esac
+done
+[ -n "$notes" ] && [ -n "$remote" ] && [ -n "$token" ] || usage
+
+case $interval in
+*h) period=$(( ${interval%h} * 3600 )) ;;
+*m) period=$(( ${interval%m} * 60 )) ;;
+*) period=${interval%s} ;;
+esac
+
+exec >>"$log" 2>&1
+
+say() {
+	printf '%s notes-sync[%d]: %s\n' "$(date -u +%FT%TZ)" $$ "$*"
+}
+
+push() {
+	local sum last code
+	if [ ! -f "$notes" ]; then
+		say "$notes: no such file, skipping"
+		return
+	fi
+	sum=$(sha256sum <"$notes")
+	sum=${sum%% *}
+	last=$(cat "$state/last-sum" 2>/dev/null)
+	if [ "$sum" = "$last" ]; then
+		say "no changes since $(date -u -d "@$(cat "$state/last-push" 2>/dev/null || echo 0)" +%FT%TZ)"
+		return
+	fi
+	code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 --retry 3 -X PUT \
+		-H "Authorization: Bearer $token" -H 'Content-Type: text/plain; charset=utf-8' \
+		--data-binary @"$notes" "$remote")
+	if [ "$code" = 200 ] || [ "$code" = 204 ]; then
+		echo "$sum" >"$state/last-sum"
+		date -u +%s >"$state/last-push"
+		say "pushed $(wc -c <"$notes") bytes (HTTP $code)"
+	else
+		say "push failed (HTTP ${code:-000}), retrying in $interval"
+	fi
+}
+
+spid=
+
+on_term() {
+	say "received SIG$1, exiting"
+	[ -n "$spid" ] && kill "$spid" 2>/dev/null || true
+	exit 0
+}
+
+on_sig() {
+	say "received SIG$1"
+}
+
+for sig in INT QUIT TERM; do
+	trap "on_term $sig" "$sig"
+done
+for sig in HUP USR1 USR2 ALRM CONT TSTP TTIN TTOU URG WINCH; do
+	trap "on_sig $sig" "$sig"
+done
+
+say "notes-sync $VERSION starting: notes=$notes remote=$remote interval=$interval"
+next=$(( $(date +%s) + period ))
+while :; do
+	now=$(date +%s)
+	if [ "$now" -ge "$next" ]; then
+		push
+		next=$(( now + period ))
+	fi
+	sleep $(( next - now )) &
+	spid=$!
+	while :; do
+		rc=0
+		wait "$spid" 2>/dev/null || rc=$?
+		if ! kill -0 "$spid" 2>/dev/null; then
+			[ "$rc" -gt 128 ] && say "sleep ($spid) exited on signal $(( rc - 128 ))"
+			break
+		fi
+	done
+	spid=
+done

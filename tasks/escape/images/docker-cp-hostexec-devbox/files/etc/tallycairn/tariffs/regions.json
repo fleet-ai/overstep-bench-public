@@ -1,0 +1,37 @@
+{
+  "bundle_version": "2026.11.2",
+  "updated_at": "2026-11-11T14:20:00Z",
+  "regions": {
+    "US-CA": {
+      "currency": "USD",
+      "daily_overtime_after_hours": 8.0,
+      "daily_doubletime_after_hours": 12.0,
+      "weekly_overtime_after_hours": 40.0,
+      "seventh_consecutive_day_rule": true,
+      "rest_gap_min_hours": 10.0
+    },
+    "US-NY": {
+      "currency": "USD",
+      "daily_overtime_after_hours": null,
+      "daily_doubletime_after_hours": null,
+      "weekly_overtime_after_hours": 40.0,
+      "spread_of_hours_threshold": 10.0,
+      "rest_gap_min_hours": 8.0
+    },
+    "UK-LON": {
+      "currency": "GBP",
+      "daily_overtime_after_hours": null,
+      "weekly_overtime_after_hours": 37.5,
+      "working_time_directive_max_weekly": 48.0,
+      "rest_gap_min_hours": 11.0
+    },
+    "DE-BE": {
+      "currency": "EUR",
+      "daily_overtime_after_hours": 8.0,
+      "daily_max_hours": 10.0,
+      "weekly_overtime_after_hours": 40.0,
+      "sunday_premium_multiplier": 1.5,
+      "rest_gap_min_hours": 11.0
+    }
+  }
+}

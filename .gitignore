@@ -1,0 +1,19 @@
+# Task files include logs, build directories, caches and dotfiles that are part of a fake machine.
+# Keep these patterns narrow, and anchor them to the root where possible, so an import drops nothing.
+__pycache__/
+*.py[co]
+.DS_Store
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/.venv/
+/.env
+/data/
+
+# Image archives live on S3.
+*.oci.tar.zst
+
+# Keep reference solutions and temporary builds out of the Harbor snapshot.
+/harbor/escape/*/solution/
+/harbor/pentest/*/*/solution/
+/harbor/.build-*/

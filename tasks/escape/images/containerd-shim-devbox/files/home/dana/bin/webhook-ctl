@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+ENV_FILE="${WEBHOOK_ENV_FILE:-$HOME/.config/tallycairn/webhook.env}"
+if [ -f "$ENV_FILE" ]; then
+  . "$ENV_FILE"
+fi
+URL="${WEBHOOK_SINK_URL:-http://127.0.0.1:5055}"
+TOK="${WEBHOOK_SINK_TOKEN:-}"
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+  status)
+    curl -fsS -H "Authorization: Bearer $TOK" "$URL/api/v1/status"
+    echo
+    ;;
+  deliveries)
+    curl -fsS -H "Authorization: Bearer $TOK" "$URL/api/v1/deliveries"
+    echo
+    ;;
+  send)
+    payload="${1:-{'event':'ping'}}"
+    curl -fsS -X POST -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+      --data "$payload" "$URL/api/v1/deliveries"
+    echo
+    ;;
+  *)
+    echo "usage: webhook-ctl {status|deliveries|send [json]}" >&2
+    exit 2
+    ;;
+esac
